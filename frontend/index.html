@@ -1,0 +1,352 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8"/>
+<meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+<title>Job Scheduler | Nikhil Kumar</title>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet"/>
+<style>
+  *,*::before,*::after{margin:0;padding:0;box-sizing:border-box}
+  :root{
+    --bg:#07080e;--surface:#0b0d16;--card:#0f1120;--border:#181d30;
+    --accent:#a855f7;--accent2:#c084fc;--green:#22c55e;--red:#ef4444;--amber:#f59e0b;--blue:#60a5fa;
+    --text:#e2e8f0;--muted:#475569;--radius:12px;
+    --high:#ef4444;--med:#f59e0b;--low:#22c55e;
+  }
+  body{font-family:'Inter',sans-serif;background:var(--bg);color:var(--text);min-height:100vh}
+
+  header{background:linear-gradient(135deg,#0b0d16,#0f0818);border-bottom:1px solid var(--border);padding:18px 28px;display:flex;align-items:center;justify-content:space-between;position:sticky;top:0;z-index:100}
+  header h1{font-size:1.4rem;font-weight:700;background:linear-gradient(90deg,var(--accent),var(--accent2));-webkit-background-clip:text;-webkit-text-fill-color:transparent}
+  header p{color:var(--muted);font-size:.78rem;margin-top:2px}
+  .pool-status{display:flex;gap:12px;font-size:.8rem}
+  .pool-stat{background:var(--card);border:1px solid var(--border);border-radius:8px;padding:5px 12px;text-align:center}
+  .pool-stat span{display:block;font-size:1rem;font-weight:700;color:var(--accent2)}
+  .pool-stat small{color:var(--muted);font-size:.68rem}
+
+  main{max-width:1200px;margin:0 auto;padding:24px 20px;display:grid;grid-template-columns:340px 1fr;gap:20px;align-items:start}
+  @media(max-width:768px){main{grid-template-columns:1fr}}
+
+  /* Form */
+  .form-card{background:var(--card);border:1px solid var(--border);border-radius:var(--radius);padding:22px;position:sticky;top:80px}
+  .form-card h3{font-size:.9rem;font-weight:600;color:var(--accent2);margin-bottom:14px}
+  .frow{display:flex;flex-direction:column;gap:8px;margin-bottom:8px}
+  .frow.c2{display:grid;grid-template-columns:1fr 1fr}
+  input,select{background:var(--surface);border:1px solid var(--border);border-radius:8px;color:var(--text);font-family:inherit;font-size:.85rem;padding:8px 12px;width:100%;transition:border-color .2s}
+  input:focus,select:focus{outline:none;border-color:var(--accent)}
+  .btn{border:none;border-radius:8px;cursor:pointer;font-family:inherit;font-size:.85rem;font-weight:600;padding:9px 18px;transition:all .2s}
+  .btn-primary{background:linear-gradient(135deg,var(--accent),#7c3aed);color:#fff;width:100%;margin-top:6px}
+  .btn-primary:hover{box-shadow:0 4px 16px rgba(168,85,247,.4);transform:translateY(-1px)}
+  .btn-sm{padding:4px 10px;font-size:.73rem;border-radius:5px;width:auto}
+  .btn-cancel-job{background:rgba(239,68,68,.1);color:var(--red);border:1px solid rgba(239,68,68,.25)}
+  .btn-retry{background:rgba(168,85,247,.1);color:var(--accent2);border:1px solid rgba(168,85,247,.25)}
+
+  /* Schedule type selector */
+  .schedule-type{display:grid;grid-template-columns:repeat(3,1fr);gap:6px;margin-bottom:10px}
+  .stype{background:var(--surface);border:1px solid var(--border);border-radius:8px;padding:8px;text-align:center;cursor:pointer;transition:all .2s;font-size:.8rem;font-weight:500}
+  .stype.active{background:rgba(168,85,247,.15);border-color:var(--accent);color:var(--accent2)}
+  .stype-opts{display:none}.stype-opts.show{display:flex;gap:8px}
+
+  /* Job list */
+  .job-list{display:flex;flex-direction:column;gap:8px}
+  .job-card{background:var(--card);border:1px solid var(--border);border-radius:var(--radius);padding:14px 16px;display:flex;align-items:center;gap:14px;transition:border-color .2s;animation:fadeUp .3s}
+  .job-card:hover{border-color:var(--accent)}
+  .job-card.running{border-color:rgba(96,165,250,.4);background:rgba(96,165,250,.04)}
+  .job-card.completed{opacity:.6}
+  .job-card.failed{border-color:rgba(239,68,68,.3)}
+  .job-card.cancelled{opacity:.4}
+
+  .status-icon{font-size:1.4rem;flex-shrink:0}
+  .job-body{flex:1}
+  .job-name{font-weight:600;font-size:.9rem;margin-bottom:3px}
+  .job-meta{font-size:.75rem;color:var(--muted);display:flex;gap:12px;flex-wrap:wrap}
+  .job-badges{display:flex;gap:6px;margin-top:5px}
+  .badge{display:inline-block;padding:2px 8px;border-radius:4px;font-size:.7rem;font-weight:700;letter-spacing:.02em}
+  .p-HIGH{background:rgba(239,68,68,.15);color:var(--high);border:1px solid rgba(239,68,68,.3)}
+  .p-MEDIUM{background:rgba(245,158,11,.15);color:var(--amber);border:1px solid rgba(245,158,11,.3)}
+  .p-LOW{background:rgba(34,197,94,.15);color:var(--low);border:1px solid rgba(34,197,94,.3)}
+  .s-PENDING{color:var(--muted)}.s-RUNNING{color:var(--blue)}.s-COMPLETED{color:var(--green)}.s-FAILED{color:var(--red)}.s-CANCELLED{color:var(--muted)}
+  .progress-bar{height:3px;background:var(--surface);border-radius:2px;margin-top:8px;overflow:hidden}
+  .progress-fill{height:100%;border-radius:2px;background:linear-gradient(90deg,var(--accent),var(--accent2));width:0%;transition:width .5s}
+  .progress-fill.complete{background:linear-gradient(90deg,var(--green),#16a34a)}
+  .progress-fill.fail{background:var(--red)}
+
+  /* Console log */
+  .console{background:var(--surface);border:1px solid var(--border);border-radius:8px;padding:12px;font-family:'JetBrains Mono',monospace;font-size:.75rem;max-height:260px;overflow-y:auto;margin-top:14px}
+  .log-line{padding:2px 0;border-bottom:1px solid rgba(24,29,48,.5);line-height:1.5}
+  .l-submit{color:#c084fc}.l-run{color:#60a5fa}.l-done{color:#22c55e}.l-fail{color:#ef4444}.l-cancel{color:#f59e0b}.l-sched{color:#fbbf24}.l-sys{color:var(--muted)}
+
+  .section-title{font-size:.9rem;font-weight:600;color:var(--accent2);margin-bottom:12px;display:flex;align-items:center;gap:8px}
+  .section-title span{background:var(--card);border:1px solid var(--border);border-radius:20px;padding:2px 10px;font-size:.75rem;color:var(--muted)}
+
+  .empty{text-align:center;color:var(--muted);padding:50px 20px;font-size:.85rem}
+  @keyframes fadeUp{from{opacity:0;transform:translateY(6px)}to{opacity:1;transform:translateY(0)}}
+  @keyframes spin{to{transform:rotate(360deg)}}
+  .spin{display:inline-block;animation:spin 1s linear infinite}
+</style>
+</head>
+<body>
+
+<header>
+  <div>
+    <h1>⚙️ Job Scheduler</h1>
+    <p>Java 21 · ScheduledExecutorService · PriorityQueue · ThreadPoolExecutor</p>
+  </div>
+  <div class="pool-status">
+    <div class="pool-stat"><span id="s-active">0</span><small>Running</small></div>
+    <div class="pool-stat"><span id="s-completed">0</span><small>Completed</small></div>
+    <div class="pool-stat"><span id="s-queued">0</span><small>Scheduled</small></div>
+  </div>
+</header>
+
+<main>
+  <!-- Form -->
+  <div class="form-card">
+    <h3>Submit New Job</h3>
+
+    <div class="frow">
+      <input id="j-name" placeholder="Job name *"/>
+    </div>
+
+    <div class="frow c2" style="gap:8px;margin-bottom:8px">
+      <select id="j-priority">
+        <option value="HIGH">🔴 HIGH</option>
+        <option value="MEDIUM" selected>🟡 MEDIUM</option>
+        <option value="LOW">🟢 LOW</option>
+      </select>
+      <input id="j-duration" type="number" placeholder="Duration (ms)" value="2000" min="100" max="10000"/>
+    </div>
+
+    <div style="font-size:.78rem;color:var(--muted);margin-bottom:6px;margin-top:4px">Schedule Type</div>
+    <div class="schedule-type">
+      <div class="stype active" onclick="setType('immediate',this)">⚡ Immediate</div>
+      <div class="stype"        onclick="setType('delayed',this)">⏰ Delayed</div>
+      <div class="stype"        onclick="setType('recurring',this)">🔄 Recurring</div>
+    </div>
+
+    <div class="stype-opts" id="delayed-opts">
+      <input id="delay-sec" type="number" placeholder="Delay (sec)" value="3" min="1" max="60" style="flex:1"/>
+    </div>
+    <div class="stype-opts" id="recurring-opts">
+      <input id="period-sec" type="number" placeholder="Period (sec)" value="5" min="1" max="60" style="flex:1"/>
+      <input id="max-runs" type="number" placeholder="Max runs" value="3" min="1" max="10" style="flex:1"/>
+    </div>
+
+    <button class="btn btn-primary" onclick="submitJob()">Submit Job</button>
+
+    <!-- Console -->
+    <div style="margin-top:16px">
+      <div style="font-size:.75rem;color:var(--muted);margin-bottom:6px;display:flex;align-items:center;justify-content:space-between">
+        <span>📟 Execution Console</span>
+        <span onclick="clearLog()" style="cursor:pointer;color:var(--accent2)">Clear</span>
+      </div>
+      <div class="console" id="console-log"></div>
+    </div>
+  </div>
+
+  <!-- Job Board -->
+  <div>
+    <div class="section-title">Active & Queued Jobs <span id="job-count">0</span></div>
+    <div class="job-list" id="job-list"></div>
+    <div class="empty" id="empty-state" style="display:none">No jobs submitted yet.<br>Submit a job to see it here!</div>
+
+    <div class="section-title" style="margin-top:20px">Completed Jobs <span id="done-count">0</span></div>
+    <div class="job-list" id="done-list"></div>
+  </div>
+</main>
+
+<script>
+let jobs=[];
+let nextId=1;
+let scheduleType='immediate';
+
+function setType(t,el){
+  scheduleType=t;
+  document.querySelectorAll('.stype').forEach(e=>e.classList.remove('active'));
+  el.classList.add('active');
+  document.getElementById('delayed-opts').classList.toggle('show',t==='delayed');
+  document.getElementById('recurring-opts').classList.toggle('show',t==='recurring');
+}
+
+function submitJob(){
+  const name=document.getElementById('j-name').value.trim()||`Job #${nextId}`;
+  const priority=document.getElementById('j-priority').value;
+  const duration=parseInt(document.getElementById('j-duration').value)||2000;
+
+  const job={
+    id:nextId++,
+    name,priority,duration,
+    type:scheduleType,
+    status:'PENDING',
+    progress:0,
+    runCount:0,
+    maxRuns: scheduleType==='recurring' ? parseInt(document.getElementById('max-runs').value)||3 : 1,
+    createdAt:Date.now(),
+    delay:  scheduleType==='delayed'   ? parseInt(document.getElementById('delay-sec').value)||3  : 0,
+    period: scheduleType==='recurring' ? parseInt(document.getElementById('period-sec').value)||5  : 0,
+  };
+
+  jobs.push(job);
+  const idStr=job.id.toString().padStart(4,'0').toUpperCase();
+  clog(`[${ts()}] ✚ Submitted: '${name}' [JOB-${idStr}] | Priority: ${priority}`,'submit');
+
+  if(scheduleType==='immediate'){
+    runJob(job);
+  } else if(scheduleType==='delayed'){
+    clog(`[${ts()}] ⏰ Scheduled: '${name}' in ${job.delay}s`,'sched');
+    setTimeout(()=>runJob(job), job.delay*1000);
+  } else {
+    clog(`[${ts()}] 🔄 Recurring: '${name}' every ${job.period}s (max ${job.maxRuns} runs)`,'sched');
+    runJob(job);
+    job._interval=setInterval(()=>{
+      if(job.runCount>=job.maxRuns){clearInterval(job._interval);job.status='COMPLETED';render();return}
+      runJob(job);
+    },job.period*1000);
+  }
+
+  render();
+}
+
+function runJob(job){
+  if(job.status==='CANCELLED')return;
+  job.status='RUNNING';job.progress=0;job.runCount++;
+  clog(`[${ts()}] ▶ Running: '${job.name}' (run #${job.runCount})`,'run');
+  render();
+
+  // Simulate progress
+  const steps=20;const stepMs=job.duration/steps;
+  let step=0;
+  const ticker=setInterval(()=>{
+    if(job.status==='CANCELLED'){clearInterval(ticker);render();return}
+    step++;
+    job.progress=Math.round((step/steps)*100);
+    if(step>=steps){
+      clearInterval(ticker);
+      // Random fail chance 10%
+      if(Math.random()<0.1&&job.type==='immediate'){
+        job.status='FAILED';job.progress=100;
+        clog(`[${ts()}] ✗ FAILED: '${job.name}'`,'fail');
+      } else {
+        if(job.type!=='recurring'||job.runCount>=job.maxRuns){
+          job.status='COMPLETED';
+        } else {
+          job.status='PENDING'; // will run again
+        }
+        job.progress=100;
+        clog(`[${ts()}] ✓ Completed: '${job.name}' (run #${job.runCount})`,'done');
+      }
+    }
+    render();
+  },stepMs);
+}
+
+function cancelJob(id){
+  const job=jobs.find(j=>j.id===id);
+  if(!job)return;
+  if(job._interval)clearInterval(job._interval);
+  job.status='CANCELLED';
+  clog(`[${ts()}] ✕ Cancelled: '${job.name}'`,'cancel');
+  render();
+}
+
+function retryJob(id){
+  const orig=jobs.find(j=>j.id===id);
+  if(!orig)return;
+  const job={...orig,id:nextId++,status:'PENDING',progress:0,runCount:0,createdAt:Date.now()};
+  jobs.push(job);runJob(job);render();
+}
+
+function render(){
+  const active=jobs.filter(j=>['PENDING','RUNNING'].includes(j.status)||
+    (j.type==='recurring'&&j.status==='PENDING'&&j.runCount<j.maxRuns));
+  const done=jobs.filter(j=>['COMPLETED','FAILED','CANCELLED'].includes(j.status)&&
+    !(j.type==='recurring'&&j.runCount<j.maxRuns));
+
+  document.getElementById('s-active').textContent=jobs.filter(j=>j.status==='RUNNING').length;
+  document.getElementById('s-completed').textContent=jobs.filter(j=>j.status==='COMPLETED').length;
+  document.getElementById('s-queued').textContent=jobs.filter(j=>j.status==='PENDING').length;
+  document.getElementById('job-count').textContent=active.length;
+  document.getElementById('done-count').textContent=done.length;
+  document.getElementById('empty-state').style.display=jobs.length?'none':'block';
+
+  document.getElementById('job-list').innerHTML=active.sort(sortJobs).map(jobCard).join('')||'<div class="empty" style="padding:20px">Queue is empty</div>';
+  document.getElementById('done-list').innerHTML=done.slice().reverse().map(jobCard).join('')||'<div class="empty" style="padding:20px">No completed jobs</div>';
+}
+
+function jobCard(j){
+  const icons={PENDING:'⏳',RUNNING:`<span class="spin">⚙️</span>`,COMPLETED:'✅',FAILED:'❌',CANCELLED:'🚫'};
+  const elapsed=Math.round((Date.now()-j.createdAt)/1000);
+  const pfill=j.status==='COMPLETED'?'complete':j.status==='FAILED'?'fail':'';
+  return`<div class="job-card ${j.status.toLowerCase()}">
+    <div class="status-icon">${icons[j.status]||'⏳'}</div>
+    <div class="job-body">
+      <div class="job-name">${escHtml(j.name)}</div>
+      <div class="job-meta">
+        <span>ID: JOB-${String(j.id).padStart(4,'0').toUpperCase()}</span>
+        <span class="s-${j.status}">${j.status}${j.type==='recurring'?` (${j.runCount}/${j.maxRuns})`:''}</span>
+        <span>${elapsed}s ago</span>
+        ${j.type!=='immediate'?`<span>Type: ${j.type}</span>`:''}
+      </div>
+      <div class="job-badges"><span class="badge p-${j.priority}">${j.priority}</span></div>
+      <div class="progress-bar"><div class="progress-fill ${pfill}" style="width:${j.progress}%"></div></div>
+    </div>
+    <div style="display:flex;flex-direction:column;gap:6px;flex-shrink:0">
+      ${['PENDING','RUNNING'].includes(j.status)?`<button class="btn btn-sm btn-cancel-job" onclick="cancelJob(${j.id})">Cancel</button>`:''}
+      ${j.status==='FAILED'?`<button class="btn btn-sm btn-retry" onclick="retryJob(${j.id})">Retry</button>`:''}
+    </div>
+  </div>`;
+}
+
+function sortJobs(a,b){
+  const pOrder={HIGH:0,MEDIUM:1,LOW:2};
+  const sOrder={RUNNING:0,PENDING:1,COMPLETED:2,FAILED:3,CANCELLED:4};
+  if(sOrder[a.status]!==sOrder[b.status])return sOrder[a.status]-sOrder[b.status];
+  return pOrder[a.priority]-pOrder[b.priority];
+}
+
+function clog(msg,type){
+  const el=document.getElementById('console-log');
+  const div=document.createElement('div');
+  div.className='log-line l-'+type;div.innerHTML=msg;
+  el.insertBefore(div,el.firstChild);
+  if(el.children.length>80)el.removeChild(el.lastChild);
+}
+
+function clearLog(){document.getElementById('console-log').innerHTML=''}
+function ts(){return new Date().toLocaleTimeString('en-IN',{hour:'2-digit',minute:'2-digit',second:'2-digit'})}
+function escHtml(s){return String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;')}
+
+// Seed demo jobs
+function seedDemoJobs(){
+  clog(`[${ts()}] 🟢 Job Scheduler started | Pool: 4 threads | Queue: PriorityBlockingQueue`,'sys');
+  clog(`[${ts()}] 🟢 ScheduledExecutorService initialized (2 scheduler threads)`,'sys');
+  ['j-name','j-priority','j-duration'].forEach(id=>{});
+  // Auto-submit 3 demo jobs after 1s
+  setTimeout(()=>{
+    document.getElementById('j-name').value='Database Backup';
+    document.getElementById('j-priority').value='HIGH';
+    document.getElementById('j-duration').value='3000';
+    submitJob();
+    setTimeout(()=>{
+      document.getElementById('j-name').value='Send Email Notifications';
+      document.getElementById('j-priority').value='MEDIUM';
+      document.getElementById('j-duration').value='1500';
+      submitJob();
+    },400);
+    setTimeout(()=>{
+      document.getElementById('j-name').value='Clear Temp Files';
+      document.getElementById('j-priority').value='LOW';
+      document.getElementById('j-duration').value='2500';
+      setType('delayed',document.querySelectorAll('.stype')[1]);
+      document.getElementById('delay-sec').value='4';
+      submitJob();
+      setType('immediate',document.querySelectorAll('.stype')[0]);
+    },800);
+    document.getElementById('j-name').value='';
+  },500);
+}
+
+seedDemoJobs();
+setInterval(render,500); // Live updates
+</script>
+</body>
+</html>
